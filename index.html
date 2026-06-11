@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>化合物クラフト</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+    background:#0f172a; color:#e2e8f0;
+    display:flex; flex-direction:column; align-items:center;
+    user-select:none; -webkit-user-select:none;
+    min-height:100%;
+  }
+  .wrap { width:min(94vw, 460px); padding:10px 0 24px; }
+  header { display:flex; align-items:flex-end; justify-content:space-between; margin-bottom:10px; }
+  h1 { font-size:1.3rem; }
+  h1 small { display:block; font-size:.65rem; color:#94a3b8; font-weight:normal; margin-top:2px; }
+  .stats { display:flex; gap:6px; }
+  .stat { background:#1e293b; border-radius:8px; padding:4px 10px; text-align:center; min-width:60px; }
+  .stat .label { font-size:.6rem; color:#94a3b8; }
+  .stat .value { font-size:1rem; font-weight:bold; }
+
+  .quest {
+    background:#1e293b; border-radius:12px; padding:14px; margin-bottom:10px;
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+  }
+  .quest .q { font-size:1.05rem; }
+  .quest .q b { color:#facc15; font-size:1.2rem; }
+  .hintBtn {
+    background:#334155; color:#e2e8f0; border:none; border-radius:8px;
+    padding:8px 12px; font-size:.75rem; font-weight:bold; flex-shrink:0; cursor:pointer;
+  }
+  .hint-show { font-size:.85rem; color:#7dd3fc; margin-top:6px; }
+
+  .lab {
+    background:#1e293b; border:2px dashed #334155; border-radius:12px;
+    min-height:120px; padding:12px; margin-bottom:6px;
+    display:flex; flex-wrap:wrap; gap:8px; align-content:flex-start;
+    transition: border-color .2s;
+  }
+  .lab.shake { animation: shake .4s; border-color:#ef4444; }
+  @keyframes shake {
+    0%,100% { transform:translateX(0); }
+    20%,60% { transform:translateX(-8px); }
+    40%,80% { transform:translateX(8px); }
+  }
+  .lab .empty { color:#475569; font-size:.8rem; width:100%; text-align:center; padding:30px 0; }
+  .bubble {
+    width:46px; height:46px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-weight:bold; font-size:1.05rem; color:#fff;
+    box-shadow:0 2px 5px rgba(0,0,0,.4);
+    animation: drop .15s ease;
+    cursor:pointer;
+  }
+  @keyframes drop { from { transform:scale(0); } }
+  .current { font-size:.75rem; color:#94a3b8; min-height:1.2em; margin-bottom:10px; text-align:center; }
+
+  .palette { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:12px; }
+  .atomBtn {
+    width:64px; height:72px; border:none; border-radius:12px; cursor:pointer;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    color:#fff; box-shadow:0 2px 5px rgba(0,0,0,.4);
+  }
+  .atomBtn:active { transform:scale(.92); }
+  .atomBtn .s { font-size:1.5rem; font-weight:bold; line-height:1; }
+  .atomBtn .n { font-size:.55rem; opacity:.9; }
+
+  .actions { display:flex; gap:10px; }
+  .actions button {
+    flex:1; border:none; border-radius:12px; padding:14px; font-size:1rem;
+    font-weight:bold; cursor:pointer; color:#fff;
+  }
+  #craftBtn { background:linear-gradient(135deg,#3b82f6,#2563eb); }
+  #craftBtn:active { transform:scale(.97); }
+  #clearBtn { background:#334155; flex:0 0 30%; font-size:.8rem; }
+
+  .cat-nonmetal { background:linear-gradient(135deg,#3b82f6,#2563eb); }
+  .cat-noble    { background:linear-gradient(135deg,#a78bfa,#7c3aed); }
+  .cat-alkali   { background:linear-gradient(135deg,#f87171,#dc2626); }
+  .cat-alkaline { background:linear-gradient(135deg,#fb923c,#ea580c); }
+  .cat-halogen  { background:linear-gradient(135deg,#4ade80,#16a34a); }
+  .cat-trans    { background:linear-gradient(135deg,#facc15,#ca8a04); color:#1e293b !important; }
+
+  .toast {
+    position:fixed; left:50%; bottom:18px; transform:translateX(-50%) translateY(140%);
+    background:#1e293b; border:1px solid #334155; border-radius:12px;
+    padding:10px 16px; font-size:.8rem; max-width:90vw; text-align:center;
+    transition:transform .3s ease; z-index:20; box-shadow:0 4px 16px rgba(0,0,0,.5);
+  }
+  .toast.show { transform:translateX(-50%) translateY(0); }
+  .toast b { color:#facc15; }
+
+  .overlay {
+    position:fixed; inset:0; background:rgba(15,23,42,.92); z-index:30;
+    display:none; align-items:center; justify-content:center; padding:20px;
+  }
+  .overlay.show { display:flex; }
+  .card {
+    background:#1e293b; border-radius:16px; padding:24px; width:min(90vw,380px);
+    text-align:center; box-shadow:0 8px 30px rgba(0,0,0,.6);
+    animation: popIn .25s ease;
+  }
+  @keyframes popIn { from { transform:scale(.7); opacity:0; } }
+  .card h2 { font-size:1.6rem; margin-bottom:8px; }
+  .card .formula { font-size:2.2rem; font-weight:bold; color:#facc15; margin:6px 0; }
+  .card .cname { font-size:1.1rem; margin-bottom:10px; }
+  .card .fun { font-size:.85rem; color:#cbd5e1; background:#0f172a; border-radius:10px; padding:10px; margin-bottom:16px; }
+  .card button {
+    background:linear-gradient(135deg,#3b82f6,#2563eb); color:#fff; border:none;
+    border-radius:12px; padding:14px 28px; font-size:1rem; font-weight:bold; cursor:pointer;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>化合物クラフト<small>原子を組み合わせて分子をつくろう！</small></h1>
+    <div class="stats">
+      <div class="stat"><div class="label">ステージ</div><div class="value" id="stage">1</div></div>
+      <div class="stat"><div class="label">スコア</div><div class="value" id="score">0</div></div>
+    </div>
+  </header>
+
+  <div class="quest">
+    <div>
+      <div class="q">お題：<b id="qName"></b> をつくれ！</div>
+      <div class="hint-show" id="hintShow" hidden></div>
+    </div>
+    <button class="hintBtn" id="hintBtn">ヒント💡</button>
+  </div>
+
+  <div class="lab" id="lab"></div>
+  <div class="current" id="current"></div>
+
+  <div class="palette" id="palette"></div>
+
+  <div class="actions">
+    <button id="clearBtn">全部出す</button>
+    <button id="craftBtn">⚗️ 合成する！</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="overlay" id="winOverlay">
+  <div class="card">
+    <h2 id="winTitle">⭕ せいかい！</h2>
+    <div class="formula" id="winFormula"></div>
+    <div class="cname" id="winName"></div>
+    <div class="fun" id="winFun"></div>
+    <button id="nextBtn">つぎのステージ ▶</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+// ===== 原子データ =====
+const ATOMS = {
+  H:  { name:"水素",     cat:"nonmetal" },
+  C:  { name:"炭素",     cat:"nonmetal" },
+  N:  { name:"窒素",     cat:"nonmetal" },
+  O:  { name:"酸素",     cat:"nonmetal" },
+  Na: { name:"ナトリウム", cat:"alkali" },
+  Mg: { name:"マグネシウム", cat:"alkaline" },
+  S:  { name:"硫黄",     cat:"nonmetal" },
+  Cl: { name:"塩素",     cat:"halogen" },
+  Ca: { name:"カルシウム", cat:"alkaline" },
+  Fe: { name:"鉄",       cat:"trans" },
+  Cu: { name:"銅",       cat:"trans" },
+};
+
+// ===== ステージデータ =====
+const LEVELS = [
+  { d:"H₂O",   name:"水",                     c:{H:2,O:1},      decoys:["C"],      fun:"人の体の約60%は水でできている" },
+  { d:"O₂",    name:"酸素",                   c:{O:2},          decoys:["H","C"],  fun:"空気の約21%。ものが燃えるのに必要" },
+  { d:"CO₂",   name:"二酸化炭素",             c:{C:1,O:2},      decoys:["H"],      fun:"炭酸ジュースのシュワシュワの正体。植物の光合成の材料" },
+  { d:"N₂",    name:"窒素",                   c:{N:2},          decoys:["O","H"],  fun:"空気の約78%を占める。お菓子の袋のふくらみもコレ" },
+  { d:"NaCl",  name:"食塩（塩化ナトリウム）", c:{Na:1,Cl:1},    decoys:["H","O"],  fun:"海水1Lには約30gの食塩が溶けている" },
+  { d:"CO",    name:"一酸化炭素",             c:{C:1,O:1},      decoys:["H","N"],  fun:"不完全燃焼でできる危険なガス。無色無臭でこわい" },
+  { d:"NH₃",   name:"アンモニア",             c:{N:1,H:3},      decoys:["O","C"],  fun:"強烈なにおい。肥料の原料として大活躍" },
+  { d:"CH₄",   name:"メタン",                 c:{C:1,H:4},      decoys:["O","N"],  fun:"都市ガスの主成分。牛のゲップにも入っている" },
+  { d:"HCl",   name:"塩化水素",               c:{H:1,Cl:1},     decoys:["Na","O"], fun:"水に溶かすと塩酸。実は胃液にも入っている" },
+  { d:"MgO",   name:"酸化マグネシウム",       c:{Mg:1,O:1},     decoys:["Ca","H"], fun:"マグネシウムが燃えるとできる白い粉（中2理科の実験！）" },
+  { d:"H₂O₂",  name:"過酸化水素",             c:{H:2,O:2},      decoys:["C","N"],  fun:"薄めるとケガの消毒液「オキシドール」になる" },
+  { d:"FeS",   name:"硫化鉄",                 c:{Fe:1,S:1},     decoys:["Cu","O"], fun:"鉄と硫黄を混ぜて加熱するとできる（中2実験の定番！）" },
+  { d:"SO₂",   name:"二酸化硫黄",             c:{S:1,O:2},      decoys:["H","C"],  fun:"火山ガスや温泉に含まれる。鼻にツンとくる" },
+  { d:"CuO",   name:"酸化銅",                 c:{Cu:1,O:1},     decoys:["Fe","S"], fun:"銅を加熱すると黒くなるアレ。これも中2実験の定番" },
+  { d:"NaOH",  name:"水酸化ナトリウム",       c:{Na:1,O:1,H:1}, decoys:["Cl","C"], fun:"強いアルカリ。せっけん作りに使われる" },
+  { d:"CaCO₃", name:"炭酸カルシウム",         c:{Ca:1,C:1,O:3}, decoys:["Mg","H"], fun:"石灰石・貝殻・卵の殻・チョーク、ぜんぶコレ" },
+  { d:"H₂SO₄", name:"硫酸",                   c:{H:2,S:1,O:4},  decoys:["C","N"],  fun:"車のバッテリーに入っている強酸。最強クラスに危険" },
+  { d:"C₂H₅OH",name:"エタノール",             c:{C:2,H:6,O:1},  decoys:["N","S"],  fun:"お酒の成分。手の消毒液にも使われている" },
+];
+const MAX_ATOMS = 16;
+
+// ===== 状態 =====
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem("compoundCraft") || "{}"); } catch (e) {}
+let lv = Math.min(saved.lv || 0, LEVELS.length - 1);
+let score = saved.score || 0;
+let sel = {};      // 選択中の原子 {H:2, O:1}
+let order = [];    // 入れた順（バブル表示用）
+let hintUsed = false;
+
+const labEl = document.getElementById("lab");
+const toastEl = document.getElementById("toast");
+
+function save() {
+  localStorage.setItem("compoundCraft", JSON.stringify({ lv, score }));
+}
+
+function startLevel() {
+  sel = {}; order = []; hintUsed = false;
+  const L = LEVELS[lv];
+  document.getElementById("stage").textContent = (lv + 1) + "/" + LEVELS.length;
+  document.getElementById("score").textContent = score;
+  document.getElementById("qName").textContent = L.name;
+  const hs = document.getElementById("hintShow");
+  hs.hidden = true;
+  // パレット（必要な原子＋ダミーをシャッフル）
+  const atoms = [...new Set([...Object.keys(L.c), ...L.decoys])];
+  atoms.sort(() => Math.random() - 0.5);
+  const pal = document.getElementById("palette");
+  pal.innerHTML = "";
+  for (const s of atoms) {
+    const a = ATOMS[s];
+    const b = document.createElement("button");
+    b.className = "atomBtn cat-" + a.cat;
+    b.innerHTML = `<span class="s">${s}</span><span class="n">${a.name}</span>`;
+    b.addEventListener("click", () => addAtom(s));
+    pal.appendChild(b);
+  }
+  renderLab();
+}
+
+function addAtom(s) {
+  if (order.length >= MAX_ATOMS) { toast("これ以上入らないよ！いらない原子はタップして出そう"); return; }
+  sel[s] = (sel[s] || 0) + 1;
+  order.push(s);
+  renderLab();
+}
+
+function removeAtom(i) {
+  const s = order[i];
+  order.splice(i, 1);
+  sel[s]--;
+  if (!sel[s]) delete sel[s];
+  renderLab();
+}
+
+function renderLab() {
+  labEl.innerHTML = "";
+  if (!order.length) {
+    labEl.innerHTML = `<div class="empty">下の原子をタップしてビーカーに入れよう</div>`;
+  } else {
+    order.forEach((s, i) => {
+      const d = document.createElement("div");
+      d.className = "bubble cat-" + ATOMS[s].cat;
+      d.textContent = s;
+      d.addEventListener("click", () => removeAtom(i));
+      labEl.appendChild(d);
+    });
+  }
+  const cur = Object.keys(sel).map(s => `${s}×${sel[s]}`).join("　");
+  document.getElementById("current").textContent = cur ? "いま入っているもの：" + cur : "";
+}
+
+function sameCounts(a, b) {
+  const ka = Object.keys(a), kb = Object.keys(b);
+  return ka.length === kb.length && ka.every(k => a[k] === b[k]);
+}
+
+function craft() {
+  const L = LEVELS[lv];
+  if (!order.length) { toast("まずは原子を入れよう！"); return; }
+  if (sameCounts(sel, L.c)) {
+    const pts = hintUsed ? 50 : 100;
+    score += pts;
+    save();
+    document.getElementById("score").textContent = score;
+    document.getElementById("winTitle").textContent = "⭕ せいかい！ +" + pts;
+    document.getElementById("winFormula").textContent = L.d;
+    document.getElementById("winName").textContent = L.name;
+    document.getElementById("winFun").textContent = "💡 " + L.fun;
+    document.getElementById("nextBtn").textContent =
+      lv + 1 < LEVELS.length ? "つぎのステージ ▶" : "けっか発表 🏆";
+    document.getElementById("winOverlay").classList.add("show");
+    return;
+  }
+  // 別の化合物と一致したら教えてあげる
+  const other = LEVELS.find(x => x !== L && sameCounts(sel, x.c));
+  labEl.classList.remove("shake");
+  void labEl.offsetWidth;
+  labEl.classList.add("shake");
+  if (other) {
+    toast(`おしい！それは <b>${other.d}（${other.name}）</b> だ！`);
+  } else {
+    toast("うーん、その組み合わせでは何もできなかった…");
+  }
+}
+
+let finished = false;
+function next() {
+  if (finished) {
+    // 全クリア画面から最初に戻る
+    finished = false;
+    lv = 0; score = 0;
+    save();
+    document.getElementById("winOverlay").classList.remove("show");
+    startLevel();
+    return;
+  }
+  if (lv + 1 < LEVELS.length) {
+    document.getElementById("winOverlay").classList.remove("show");
+    lv++;
+    save();
+    startLevel();
+  } else {
+    // 全クリア
+    finished = true;
+    document.getElementById("winTitle").textContent = "👑 全ステージクリア！";
+    document.getElementById("winFormula").textContent = score + "点";
+    document.getElementById("winName").textContent = score >= LEVELS.length * 100 ? "ノーヒント全問クリア！化学マスターだ！" : "おみごと！";
+    document.getElementById("winFun").textContent = "💡 もう一度あそぶとスコアを伸ばせるよ";
+    document.getElementById("nextBtn").textContent = "さいしょから 🔁";
+  }
+}
+
+let toastTimer;
+function toast(html) {
+  toastEl.innerHTML = html;
+  toastEl.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+}
+
+document.getElementById("craftBtn").addEventListener("click", craft);
+document.getElementById("clearBtn").addEventListener("click", () => { sel = {}; order = []; renderLab(); });
+document.getElementById("hintBtn").addEventListener("click", () => {
+  hintUsed = true;
+  const hs = document.getElementById("hintShow");
+  hs.hidden = false;
+  hs.textContent = "ヒント：" + LEVELS[lv].d + "（化学式のとおりに入れよう）";
+});
+document.getElementById("nextBtn").addEventListener("click", next);
+
+startLevel();
+</script>
+</body>
+</html>
